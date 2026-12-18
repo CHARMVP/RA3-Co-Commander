@@ -1,0 +1,114 @@
+profile: vanilla_1.12
+units:
+  soviet_conscript:
+    template: SovietAntiInfantryInfantry
+    faction: soviet
+    roles: [infantry, anti_infantry]
+    cost: 100
+    tier: 1
+    secondary_ability: molotov_cocktail
+  soviet_flak_trooper:
+    template: SovietAntiVehicleInfantry
+    faction: soviet
+    roles: [infantry, anti_armor, anti_air]
+    cost: 300
+    tier: 1
+    secondary_ability: magnetic_mine
+  soviet_sickle:
+    template: SovietAntiInfantryVehicle
+    faction: soviet
+    roles: [vehicle, anti_infantry]
+    cost: 900
+    tier: 1
+    secondary_ability: flea_jump
+  soviet_bullfrog:
+    template: SovietAntiAirShip
+    faction: soviet
+    roles: [vehicle, anti_air, amphibious]
+    cost: 900
+    tier: 1
+    secondary_ability: man_cannon
+  soviet_hammer_tank:
+    template: SovietAntiVehicleVehicleTech1
+    faction: soviet
+    roles: [armor, anti_armor]
+    cost: 1000
+    tier: 1
+    secondary_ability: leech_beam
+  soviet_twinblade:
+    template: SovietAntiGroundAircraft
+    faction: soviet
+    roles: [air, anti_armor, anti_infantry, transport]
+    cost: 1200
+    tier: 2
+    secondary_ability: evacuate_passengers
+  soviet_mig:
+    template: SovietFighterAircraft
+    faction: soviet
+    roles: [air, anti_air]
+    cost: 1000
+    tier: 1
+    secondary_ability: return_to_airfield
+  soviet_apocalypse_tank:
+    template: SovietAntiVehicleVehicleTech3
+    faction: soviet
+    roles: [armor, anti_armor, heavy]
+    cost: 2000
+    tier: 3
+    secondary_ability: magnetic_harpoon
+  allied_peacekeeper:
+    template: AlliedAntiInfantryInfantry
+    faction: allied
+    roles: [infantry, anti_infantry]
+    cost: 200
+    tier: 1
+    secondary_ability: riot_shield
+  allied_guardian_tank:
+    template: AlliedAntiVehicleVehicleTech1
+    faction: allied
+    roles: [armor, anti_armor]
+    cost: 950
+    tier: 1
+    secondary_ability: target_painter
+  allied_vindicator:
+    template: AlliedAntiGroundAircraft
+    faction: allied
+    roles: [air, anti_armor, anti_infantry]
+    cost: 1200
+    tier: 1
+    secondary_ability: return_to_airfield
+  allied_apollo:
+    template: AlliedFighterAircraft
+    faction: allied
+    roles: [air, anti_air]
+    cost: 1000
+    tier: 1
+    secondary_ability: return_to_airfield
+  allied_cryocopter:
+    template: AlliedSupportAircraft
+    faction: allied
+    roles: [air, support, anti_armor]
+    cost: 1600
+    tier: 2
+    secondary_ability: shrink_ray
+  empire_mecha_tengu:
+    template: JapanAntiInfantryVehicle
+    faction: empire
+    roles: [vehicle, air, anti_infantry, anti_air, amphibious]
+    cost: 800
+    tier: 1
+    secondary_ability: jet_tengu_transform
+  empire_tsunami_tank:
+    template: JapanAntiVehicleVehicleTech1
+    faction: empire
+    roles: [armor, anti_armor, amphibious]
+    cost: 1000
+    tier: 1
+    secondary_ability: nano_deflector
+  harvester:
+    template: GenericOreCollector
+    faction: any
+    roles: [economy, harvester]
+    cost: 1400
+    tier: 1
+    secondary_ability: reactive_armor

@@ -1,0 +1,348 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "ownership.hpp"
+#include "pipe_server.hpp"
+#include <atomic>
+#include <cmath>
+#include <csignal>
+#include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+struct SimUnit {
+    uint32_t id = 0;
+    std::string unit_type;
+    bool is_friendly = true;
+    bool visible = true;  // fog-of-war flag for enemies
+    double x = 0.0, y = 0.0;
+    double hp = 100.0, hp_max = 100.0;
+    double speed = 18.0;  // units per tick (10Hz)
+    bool has_move_target = false;
+    double tx = 0.0, ty = 0.0;
+    uint32_t attack_target_id = 0;
+    std::string last_order = "idle";
+};
+
+std::atomic<bool> g_quit{false};
+
+void on_sigint(int) { g_quit.store(true); }
+
+class SkirmishSim {
+public:
+    SkirmishSim() : ownership_(ra3cc::DelegationMode::Full) {
+        // Friendly Soviet squad (managed by NATIVE_AI by default; unit 109 owned by PLAYER)
+        units_ = {
+            {101, "soviet_hammer_tank", true, true, 900, 1400, 400, 400, 22, false, 0, 0, 0, "idle"},
+            {102, "soviet_hammer_tank", true, true, 930, 1410, 100, 400, 22, false, 0, 0, 0, "idle"}, // low HP (25%)
+            {103, "soviet_hammer_tank", true, true, 950, 1430, 380, 400, 22, false, 0, 0, 0, "idle"},
+            {104, "soviet_bullfrog",    true, true, 910, 1460, 300, 300, 24, false, 0, 0, 0, "idle"},
+            {105, "soviet_bullfrog",    true, true, 960, 1470, 290, 300, 24, false, 0, 0, 0, "idle"},
+            {109, "soviet_apocalypse_tank", true, true, 720, 680, 800, 800, 16, false, 0, 0, 0, "idle"},
+            // Visible Allied raiders near north_ore
+            {201, "allied_guardian_tank", false, true, 1050, 1490, 320, 360, 20, false, 0, 0, 0, "idle"},
+            {202, "allied_vindicator",    false, true, 1010, 1510, 180, 250, 30, false, 0, 0, 0, "idle"},
+            // Fog-of-war hidden enemy near enemy_base (MUST NOT leak in snapshots!)
+            {299, "allied_cryocopter",    false, false, 2550, 2150, 300, 300, 26, false, 0, 0, 0, "idle"},
+        };
+        ownership_.reclaim_unit_to_player(109);
+        ownership_.reclaim_building_to_player(802); // player-owned war factory
+    }
+
+    void tick() {
+        std::lock_guard<std::mutex> lk(mu_);
+        ++frame_;
+        auto expired = ownership_.expire_leases(frame_);
+        for (const auto& lid : expired) {
+            pending_events_.push_back(
+                "{\"type\":\"game_event\",\"event\":\"lease_expired\",\"frame\":" +
+                std::to_string(frame_) + ",\"lease_id\":\"" + ra3cc::minijson::escape(lid) + "\"}");
+        }
+        for (auto& u : units_) {
+            if (u.hp <= 0.0) continue;
+            if (u.has_move_target) {
+                double dx = u.tx - u.x;
+                double dy = u.ty - u.y;
+                double dist = std::sqrt(dx * dx + dy * dy);
+                if (dist <= u.speed) {
+                    u.x = u.tx;
+                    u.y = u.ty;
+                    u.has_move_target = false;
+                } else {
+                    u.x += (dx / dist) * u.speed;
+                    u.y += (dy / dist) * u.speed;
+                }
+            }
+            if (u.attack_target_id != 0) {
+                for (auto& victim : units_) {
+                    if (victim.id == u.attack_target_id && victim.hp > 0.0) {
+                        victim.hp = (victim.hp > 15.0) ? (victim.hp - 15.0) : 0.0;
+                        if (victim.hp <= 0.0) {
+                            u.attack_target_id = 0;
+                            pending_events_.push_back(
+                                "{\"type\":\"game_event\",\"event\":\"unit_lost\",\"frame\":" +
+                                std::to_string(frame_) + ",\"unit_id\":" + std::to_string(victim.id) + "}");
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    std::string build_snapshot_json() {
+        std::lock_guard<std::mutex> lk(mu_);
+        return build_snapshot_locked();
+    }
+
+    std::vector<std::string> drain_events() {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto out = std::move(pending_events_);
+        pending_events_.clear();
+        return out;
+    }
+
+    void on_watchdog_timeout() {
+        std::lock_guard<std::mutex> lk(mu_);
+        const size_t n = ownership_.release_all_leases();
+        if (n > 0) {
+            ++watchdog_releases_;
+        }
+    }
+
+    std::string handle_request(const std::string& req) {
+        std::string type;
+        if (!ra3cc::minijson::get_string(req, "type", type)) {
+            return "{\"type\":\"cmd_ack\",\"accepted\":false,\"reason\":\"missing_type\"}";
+        }
+        std::lock_guard<std::mutex> lk(mu_);
+
+        if (type == "hello") {
+            std::ostringstream os;
+            os << "{\"type\":\"hello_ack\",\"protocol_version\":" << ra3cc::kIpcProtocolVersion
+               << ",\"pid\":" << GetCurrentProcessId()
+               << ",\"build_tag\":\"retail-2009\",\"verified\":true,\"mode\":\"bridge_sim\"}";
+            return os.str();
+        }
+        if (type == "heartbeat") {
+            return "{\"type\":\"heartbeat_ack\",\"ok\":true,\"frame\":" + std::to_string(frame_) +
+                   ",\"active_leases\":" + std::to_string(ownership_.active_lease_count()) +
+                   ",\"watchdog_releases\":" + std::to_string(watchdog_releases_) + "}";
+        }
+        if (type == "get_snapshot") {
+            return build_snapshot_locked();
+        }
+        if (type == "lease_acquire") {
+            std::string lease_id, task_id;
+            std::vector<uint32_t> units;
+            uint32_t ttl = 450;
+            ra3cc::minijson::get_string(req, "lease_id", lease_id);
+            ra3cc::minijson::get_string(req, "task_id", task_id);
+            ra3cc::minijson::get_uint_array(req, "unit_ids", units);
+            ra3cc::minijson::get_uint(req, "ttl_frames", ttl);
+            auto res = ownership_.acquire_lease(lease_id, task_id, units, frame_, ttl);
+            std::ostringstream os;
+            os << "{\"type\":\"cmd_ack\",\"op\":\"lease_acquire\",\"accepted\":"
+               << (res.ok ? "true" : "false")
+               << ",\"reason\":\"" << ra3cc::minijson::escape(res.reason)
+               << "\",\"applied_unit_count\":" << res.leased_units.size()
+               << ",\"leased_units\":[";
+            for (size_t i = 0; i < res.leased_units.size(); ++i) {
+                if (i) os << ",";
+                os << res.leased_units[i];
+            }
+            os << "],\"rejected_units\":[";
+            for (size_t i = 0; i < res.rejected_units.size(); ++i) {
+                if (i) os << ",";
+                os << res.rejected_units[i];
+            }
+            os << "]}";
+            return os.str();
+        }
+        if (type == "lease_renew") {
+            std::string lease_id;
+            uint32_t ttl = 450;
+            ra3cc::minijson::get_string(req, "lease_id", lease_id);
+            ra3cc::minijson::get_uint(req, "ttl_frames", ttl);
+            bool ok = ownership_.renew_lease(lease_id, frame_, ttl);
+            return std::string("{\"type\":\"cmd_ack\",\"op\":\"lease_renew\",\"accepted\":") +
+                   (ok ? "true" : "false") + "}";
+        }
+        if (type == "lease_release") {
+            std::string lease_id;
+            ra3cc::minijson::get_string(req, "lease_id", lease_id);
+            bool ok = ownership_.release_lease(lease_id);
+            return std::string("{\"type\":\"cmd_ack\",\"op\":\"lease_release\",\"accepted\":") +
+                   (ok ? "true" : "false") + "}";
+        }
+        if (type == "squad_order") {
+            std::string lease_id, action;
+            std::vector<uint32_t> unit_ids;
+            double x = 0.0, y = 0.0;
+            uint32_t target_id = 0;
+            ra3cc::minijson::get_string(req, "lease_id", lease_id);
+            ra3cc::minijson::get_string(req, "action", action);
+            ra3cc::minijson::get_uint_array(req, "unit_ids", unit_ids);
+            ra3cc::minijson::get_double(req, "x", x);
+            ra3cc::minijson::get_double(req, "y", y);
+            ra3cc::minijson::get_uint(req, "target_id", target_id);
+
+            size_t applied = 0;
+            for (uint32_t uid : unit_ids) {
+                if (!ownership_.allow_agent_unit_order(lease_id, uid)) continue;
+                for (auto& u : units_) {
+                    if (u.id == uid && u.is_friendly && u.hp > 0.0) {
+                        u.last_order = action;
+                        if (action == "move" || action == "attack_move" || action == "guard") {
+                            u.has_move_target = true;
+                            u.tx = x;
+                            u.ty = y;
+                            u.attack_target_id = 0;
+                        } else if (action == "attack") {
+                            u.attack_target_id = target_id;
+                            u.has_move_target = false;
+                        } else if (action == "stop") {
+                            u.has_move_target = false;
+                            u.attack_target_id = 0;
+                        }
+                        ++applied;
+                        break;
+                    }
+                }
+            }
+            std::ostringstream os;
+            os << "{\"type\":\"cmd_ack\",\"op\":\"squad_order\",\"accepted\":"
+               << (applied > 0 ? "true" : "false")
+               << ",\"reason\":\"" << (applied > 0 ? "ok" : "no_authorized_units")
+               << "\",\"applied_unit_count\":" << applied << "}";
+            return os.str();
+        }
+        if (type == "delegation_update") {
+            bool pause_ai = ownership_.ai_paused();
+            std::string gate;
+            if (ra3cc::minijson::get_bool(req, "ai_paused", pause_ai)) {
+                ownership_.set_ai_paused(pause_ai);
+            }
+            if (ra3cc::minijson::get_string(req, "macro_gate", gate)) {
+                ownership_.set_macro_gate(gate == "hold" ? ra3cc::MacroGate::Hold : ra3cc::MacroGate::Advance);
+            }
+            return "{\"type\":\"cmd_ack\",\"op\":\"delegation_update\",\"accepted\":true}";
+        }
+        if (type == "sim_player_reclaim") {
+            uint32_t uid = 0;
+            ra3cc::minijson::get_uint(req, "unit_id", uid);
+            auto notice = ownership_.reclaim_unit_to_player(uid);
+            std::ostringstream os;
+            os << "{\"type\":\"cmd_ack\",\"op\":\"sim_player_reclaim\",\"accepted\":true"
+               << ",\"unit_id\":" << notice.unit_id
+               << ",\"from_lease_id\":\"" << ra3cc::minijson::escape(notice.from_lease_id) << "\"}";
+            return os.str();
+        }
+        if (type == "sim_unit_born") {
+            uint32_t uid = 0, producer = 0;
+            ra3cc::minijson::get_uint(req, "unit_id", uid);
+            ra3cc::minijson::get_uint(req, "producer_id", producer);
+            auto owner = ownership_.on_unit_born(uid, producer);
+            units_.push_back({uid, "soviet_hammer_tank", true, true, 450, 450, 400, 400, 22, false, 0, 0, 0, "idle"});
+            std::ostringstream os;
+            os << "{\"type\":\"cmd_ack\",\"op\":\"sim_unit_born\",\"accepted\":true,\"owner\":\""
+               << ra3cc::owner_name(owner) << "\"}";
+            return os.str();
+        }
+        if (type == "estop") {
+            bool pause_ai = false;
+            ra3cc::minijson::get_bool(req, "pause_native_ai", pause_ai);
+            const size_t released = ownership_.estop(pause_ai);
+            std::ostringstream os;
+            os << "{\"type\":\"cmd_ack\",\"op\":\"estop\",\"accepted\":true,\"released_leases\":"
+               << released << ",\"ai_paused\":" << (ownership_.ai_paused() ? "true" : "false") << "}";
+            return os.str();
+        }
+        return "{\"type\":\"cmd_ack\",\"accepted\":false,\"reason\":\"unknown_type\"}";
+    }
+
+private:
+    std::string build_snapshot_locked() const {
+        std::ostringstream os;
+        os << std::fixed << std::setprecision(1);
+        os << "{\"type\":\"state_snapshot\",\"frame\":" << frame_
+           << ",\"credits\":3200,\"power_produced\":150,\"power_consumed\":100"
+           << ",\"ai_paused\":" << (ownership_.ai_paused() ? "true" : "false")
+           << ",\"macro_gate\":\"" << (ownership_.macro_gate() == ra3cc::MacroGate::Hold ? "hold" : "advance") << "\""
+           << ",\"friendly_units\":[";
+        bool first = true;
+        for (const auto& u : units_) {
+            if (!u.is_friendly || u.hp <= 0.0) continue;
+            if (!first) os << ",";
+            first = false;
+            auto owner = ownership_.owner_of_unit(u.id);
+            os << "{\"id\":" << u.id
+               << ",\"unit_type\":\"" << u.unit_type
+               << "\",\"x\":" << u.x << ",\"y\":" << u.y
+               << ",\"hp\":" << u.hp << ",\"hp_max\":" << u.hp_max
+               << ",\"owner\":\"" << ra3cc::owner_name(owner)
+               << "\",\"lease_id\":\"" << ra3cc::minijson::escape(ownership_.lease_of_unit(u.id))
+               << "\",\"last_order\":\"" << u.last_order << "\"}";
+        }
+        os << "],\"visible_enemies\":[";
+        first = true;
+        for (const auto& u : units_) {
+            // Fog-of-war enforcement: hidden enemies MUST NOT be emitted.
+            if (u.is_friendly || !u.visible || u.hp <= 0.0) continue;
+            if (!first) os << ",";
+            first = false;
+            os << "{\"id\":" << u.id
+               << ",\"unit_type\":\"" << u.unit_type
+               << "\",\"x\":" << u.x << ",\"y\":" << u.y
+               << ",\"hp\":" << u.hp << ",\"hp_max\":" << u.hp_max << "}";
+        }
+        os << "]}";
+        return os.str();
+    }
+
+    std::mutex mu_;
+    ra3cc::OwnershipManager ownership_;
+    std::vector<SimUnit> units_;
+    std::vector<std::string> pending_events_;
+    uint32_t frame_ = 1;
+    uint32_t watchdog_releases_ = 0;
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::signal(SIGINT, on_sigint);
+    std::string pipe_name = "\\\\.\\pipe\\RA3CoCommander.sim";
+    uint32_t heartbeat_ms = 1500;
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--pipe" && i + 1 < argc) pipe_name = argv[++i];
+        else if (a == "--heartbeat-ms" && i + 1 < argc) heartbeat_ms = static_cast<uint32_t>(std::stoul(argv[++i]));
+    }
+
+    SkirmishSim sim;
+    ra3cc::PipeServer server(
+        pipe_name,
+        [&](const std::string& req) { return sim.handle_request(req); },
+        [&]() { sim.on_watchdog_timeout(); },
+        heartbeat_ms);
+
+    if (!server.start()) {
+        std::cerr << "Failed to start PipeServer on " << pipe_name << "\n";
+        return 1;
+    }
+    std::cout << "READY pipe=" << pipe_name << std::endl;
+
+    while (!g_quit.load()) {
+        Sleep(100);  // 10 Hz logic ticks
+        sim.tick();
+    }
+    server.stop();
+    return 0;
+}

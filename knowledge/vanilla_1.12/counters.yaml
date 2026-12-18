@@ -1,0 +1,38 @@
+profile: vanilla_1.12
+counters:
+  allied_vindicator:
+    strong_against: [soviet_hammer_tank, soviet_flak_trooper, soviet_sickle, harvester]
+    weak_against: [soviet_bullfrog, soviet_mig, empire_mecha_tengu, allied_apollo]
+    base_target_priority: 90
+  allied_cryocopter:
+    strong_against: [soviet_apocalypse_tank, soviet_hammer_tank, harvester]
+    weak_against: [soviet_mig, soviet_bullfrog, empire_mecha_tengu]
+    base_target_priority: 95
+  allied_guardian_tank:
+    strong_against: [soviet_sickle, soviet_bullfrog, empire_tsunami_tank]
+    weak_against: [soviet_hammer_tank, soviet_twinblade, soviet_flak_trooper]
+    base_target_priority: 72
+  soviet_hammer_tank:
+    strong_against: [allied_guardian_tank, empire_tsunami_tank, soviet_sickle]
+    weak_against: [allied_vindicator, soviet_twinblade, soviet_flak_trooper]
+    base_target_priority: 75
+  soviet_twinblade:
+    strong_against: [allied_guardian_tank, soviet_hammer_tank, harvester]
+    weak_against: [allied_apollo, soviet_mig, soviet_bullfrog, empire_mecha_tengu]
+    base_target_priority: 88
+  soviet_bullfrog:
+    strong_against: [allied_vindicator, allied_cryocopter, soviet_twinblade]
+    weak_against: [allied_guardian_tank, soviet_hammer_tank, empire_tsunami_tank]
+    base_target_priority: 78
+  empire_mecha_tengu:
+    strong_against: [soviet_conscript, soviet_twinblade, allied_vindicator]
+    weak_against: [soviet_hammer_tank, allied_guardian_tank, soviet_bullfrog]
+    base_target_priority: 76
+  empire_tsunami_tank:
+    strong_against: [soviet_sickle, soviet_bullfrog, allied_peacekeeper]
+    weak_against: [soviet_hammer_tank, allied_vindicator, soviet_flak_trooper]
+    base_target_priority: 74
+  harvester:
+    strong_against: []
+    weak_against: [soviet_twinblade, allied_vindicator, soviet_hammer_tank]
+    base_target_priority: 82

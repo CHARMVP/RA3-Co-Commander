@@ -1,0 +1,27 @@
+map_id: skirmish_template
+profile: vanilla_1.12
+zones:
+  main_base:
+    x: 400.0
+    y: 400.0
+    radius: 320.0
+  main_rally:
+    x: 700.0
+    y: 650.0
+    radius: 220.0
+  north_ore:
+    x: 950.0
+    y: 1450.0
+    radius: 280.0
+  south_ore:
+    x: 1350.0
+    y: 550.0
+    radius: 280.0
+  center_choke:
+    x: 1500.0
+    y: 1200.0
+    radius: 300.0
+  enemy_base:
+    x: 2600.0
+    y: 2200.0
+    radius: 350.0

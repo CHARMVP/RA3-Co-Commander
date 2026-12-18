@@ -9,7 +9,31 @@ An AI Co-Commander for **Command & Conquer: Red Alert 3** — you issue high-lev
 
 ## Getting Started
 
-> Project setup and architecture are currently in progress.
+### 1. Precheck your Vanilla RA3 v1.12 binary (Fail-Closed)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe tools\precheck_binary.py --game "<path-to>\Data\ra3_1.12.game"
+```
+
+### 2. Build x86 Native Bridge, Injector & Simulator (MSVC x86)
+
+```powershell
+cmd /c native\build.bat
+.\native\build\native_tests.exe --game "<path-to>\Data\ra3_1.12.game"
+```
+
+### 3. Run End-to-End Tests & Interactive Co-Commander CLI
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+
+# Try interactive console against the x86 bridge simulator:
+.\native\build\ra3_bridge_sim.exe
+# In another terminal:
+.\.venv\Scripts\ra3-cocommander.exe run --pipe \\.\pipe\RA3CoCommander.sim
+```
 
 ## Documentation
 

@@ -21,3 +21,17 @@ node_modules/
 # Logs & Temp
 *.log
 tmp/
+
+# Native C++ build outputs
+native/build/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.exe
+*.dll
+
+# Runtime match logs & generated candidate skills
+memory/match_lessons/*.jsonl
+skills/_candidates/*.md

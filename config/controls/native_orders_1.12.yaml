@@ -1,0 +1,20 @@
+profile: vanilla_1.12
+# Semantic action -> RA3 v1.12 native GameMessage kind
+orders:
+  attack: 0x20D
+  move: 0x214
+  attack_move: 0x215
+  guard: 0x218
+  stop: 0x21A
+  queue_unit: 0x205
+  cancel_unit: 0x206
+  queue_structure: 0x207
+  cancel_structure: 0x208
+  place_structure: 0x209
+  sell_structure: 0x20A
+# Pending live-match capture in M2/M3:
+pending_capture:
+  use_secondary_ability: null
+  stance_aggressive: null
+  stance_guard: null
+  stance_hold_position: null

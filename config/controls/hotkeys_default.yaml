@@ -1,0 +1,11 @@
+profile: vanilla_1.12
+# Semantic action -> default Windows hotkeys (reference / optional coaching fallback)
+hotkeys:
+  attack_move: A
+  stop: S
+  use_secondary_ability: F
+  reverse_move: D
+  stance_aggressive: Alt+A
+  stance_guard: Alt+S
+  stance_hold_position: Alt+D
+  estop_global: Ctrl+Shift+Backspace
