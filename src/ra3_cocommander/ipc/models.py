@@ -19,6 +19,7 @@ class FriendlyUnit(BaseModel):
     unit_type: str
     x: float
     y: float
+    z: float = 0.0
     hp: float
     hp_max: float = Field(gt=0)
     owner: ControlOwner
@@ -35,6 +36,7 @@ class VisibleEnemy(BaseModel):
     unit_type: str
     x: float
     y: float
+    z: float = 0.0
     hp: float
     hp_max: float = Field(gt=0)
 
@@ -43,9 +45,22 @@ class VisibleEnemy(BaseModel):
         return max(0.0, min(1.0, self.hp / self.hp_max))
 
 
+class OreNode(BaseModel):
+    id: int
+    zone_name: str = ""
+    is_water: bool = False
+    occupied: bool = False
+    x: float
+    y: float
+    z: float = 0.0
+    angle: float = 0.0
+
+
 class StateSnapshot(BaseModel):
     type: Literal["state_snapshot"] = "state_snapshot"
     frame: int
+    seq: int = 0
+    match_state: str = "skirmish"
     credits: int | None = None
     power_produced: int | None = None
     power_consumed: int | None = None
@@ -53,6 +68,21 @@ class StateSnapshot(BaseModel):
     macro_gate: Literal["advance", "hold"] = "advance"
     friendly_units: list[FriendlyUnit] = Field(default_factory=list)
     visible_enemies: list[VisibleEnemy] = Field(default_factory=list)
+    ore_nodes: list[OreNode] = Field(default_factory=list)
+    producers: list[int] = Field(default_factory=list)
+
+
+class GameEvent(BaseModel):
+    type: Literal["game_event"] = "game_event"
+    event: str
+    frame: int = 0
+    unit_id: int | None = None
+    producer_id: int | None = None
+    lease_id: str | None = None
+    owner: str | None = None
+    x: float | None = None
+    y: float | None = None
+    msg_kind: int | None = None
 
 
 class HelloAck(BaseModel):
@@ -62,6 +92,8 @@ class HelloAck(BaseModel):
     build_tag: str
     verified: bool
     mode: str
+    singleplayer_allowed: bool = True
+    active_leases: int = 0
 
 
 class CmdAck(BaseModel):

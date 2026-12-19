@@ -1,0 +1,320 @@
+profile: vanilla_1.12
+# Command & Conquer: Red Alert 3 (Vanilla v1.12) 中文/英文社区黑话与游戏单位对照表
+# Reference:
+#   - Bilibili BV1264y1F7Pf (决胜讲坛制作组 / @美凌格IFV) 术语与分集标题
+#   - RA3 Vanilla v1.12 官方单位模板名 (knowledge/vanilla_1.12/units.yaml)
+
+factions:
+  S:
+    canonical: soviet
+    zh: 苏联
+    aliases: [苏军, 苏, 红色, soviet]
+  A:
+    canonical: allied
+    zh: 盟军
+    aliases: [盟, 蓝军, allied, allies]
+  E:
+    canonical: empire
+    zh: 帝国
+    aliases: [旭日, 旭日帝国, 升阳, 帝, empire, japan]
+
+matchups:
+  SVS: 苏联内战 (Soviet vs Soviet)
+  SVA: 苏打盟 (Soviet vs Allied)
+  SVE: 苏打帝 (Soviet vs Empire)
+  AVA: 盟军内战 (Allied vs Allied)
+  AVS: 盟打苏 (Allied vs Soviet)
+  AVE: 盟打帝 (Allied vs Empire)
+  EVE: 帝国内战 (Empire vs Empire)
+  EVA: 帝打盟 (Empire vs Allied)
+  EVS: 帝打苏 (Empire vs Soviet)
+
+maps_1v1:
+  II: { zh: 工业力量, en: Industrial Strength }
+  CR: { zh: 卡巴纳共和国, en: Cabana Republic }
+  BB: { zh: 贝塔前哨战, en: Battlebase Beta }
+  SP: { zh: 扫雪机, en: Snow Plow }
+  IS: { zh: 无限岛, en: Infinity Isle }
+  FI: { zh: 火岛, en: Fire Island }
+  TI: { zh: 圣殿, en: Temple Prime }
+
+units:
+  # --- 盟军 (A / Allied) ---
+  allied_peacekeeper:
+    zh_official: 维和步兵
+    en_official: Peacekeeper
+    template: AlliedAntiInfantryInfantry
+    slang: [PK, pk, 维和, 盾牌兵, 城管, 喷子]
+  allied_attack_dog:
+    zh_official: 军犬
+    en_official: Attack Dog
+    template: AlliedScoutInfantry
+    slang: [狗, 盟狗, 军犬, dog]
+  allied_javelin_soldier:
+    zh_official: 标枪兵
+    en_official: Javelin Soldier
+    template: AlliedAntiVehicleInfantry
+    slang: [标枪, 激光兵, 反坦步兵, jav]
+  allied_engineer:
+    zh_official: 盟军工程师
+    en_official: Engineer
+    template: AlliedEngineer
+    slang: [工程师, 工兵, engi]
+  allied_spy:
+    zh_official: 间谍
+    en_official: Spy
+    template: AlliedInfiltrationInfantry
+    slang: [间谍, 007, spy]
+  allied_tanya:
+    zh_official: 谭雅
+    en_official: Tanya
+    template: AlliedCommandoTech1
+    slang: [谭雅, 女英雄, tanya]
+  allied_ifv:
+    zh_official: 多功能步兵车
+    en_official: Multigunner IFV
+    template: AlliedAntiAirVehicleTech1
+    slang: [IFV, ifv, 多功能, 防空车]
+  allied_riptide_acv:
+    zh_official: 激流ACV
+    en_official: Riptide ACV
+    template: AlliedAntiInfantryVehicle
+    slang: [激流, ACV, acv, 气垫船]
+  allied_guardian_tank:
+    zh_official: 守护者坦克
+    en_official: Guardian Tank
+    template: AlliedAntiVehicleVehicleTech1
+    slang: [守护, 守护者, 狗头, 激光车, guardian]
+  allied_athena_cannon:
+    zh_official: 雅典娜炮
+    en_official: Athena Cannon
+    template: AlliedAntiStructureVehicle
+    slang: [雅典娜, 卫星炮, 光炮, athena]
+  allied_mirage_tank:
+    zh_official: 幻影坦克
+    en_official: Mirage Tank
+    template: AlliedAntiVehicleVehicleTech3
+    slang: [幻影, 树, mirage]
+  allied_vindicator:
+    zh_official: 维和轰炸机
+    en_official: Vindicator
+    template: AlliedAntiGroundAircraft
+    slang: [维和轰炸机, 小飞机, 轰炸机, VB, vindicator]
+  allied_apollo:
+    zh_official: 阿波罗战斗机
+    en_official: Apollo Fighter
+    template: AlliedFighterAircraft
+    slang: [阿波罗, 波罗, apollo]
+  allied_cryocopter:
+    zh_official: 冷冻直升机
+    en_official: Cryocopter
+    template: AlliedSupportAircraft
+    slang: [冷冻, 冰冻, 冰机, 缩水机, cryo]
+  allied_century_bomber:
+    zh_official: 世纪轰炸机
+    en_official: Century Bomber
+    template: AlliedBomberAircraft
+    slang: [世纪, 大飞机, century]
+  allied_dolphin:
+    zh_official: 海豚
+    en_official: Dolphin
+    template: AlliedAntiNavyShipTech1
+    slang: [海豚, dolphin]
+  allied_hydrofoil:
+    zh_official: 水翼船
+    en_official: Hydrofoil
+    template: AlliedAntiAirShip
+    slang: [水翼, 水翼船, 干扰船]
+  allied_assault_destroyer:
+    zh_official: 突击驱逐舰
+    en_official: Assault Destroyer
+    template: AlliedAntiNavyShipTech2
+    slang: [突驱, 驱逐舰, 黑洞船, AD]
+  allied_aircraft_carrier:
+    zh_official: 航空母舰
+    en_official: Aircraft Carrier
+    template: AlliedAntiStructureShip
+    slang: [航母, 母舰, carrier]
+
+  # --- 苏联 (S / Soviet) ---
+  soviet_conscript:
+    zh_official: 动员兵
+    en_official: Conscript
+    template: SovietAntiInfantryInfantry
+    slang: [动员兵, 征召兵, 瓶子兵, 小兵, conscript]
+  soviet_war_bear:
+    zh_official: 战熊
+    en_official: War Bear
+    template: SovietScoutInfantry
+    slang: [熊, 战熊, 苏熊, bear]
+  soviet_flak_trooper:
+    zh_official: 防空步兵
+    en_official: Flak Trooper
+    template: SovietAntiVehicleInfantry
+    slang: [防步, 防空步兵, 铁饼, 磁雷兵, flak]
+  soviet_tesla_trooper:
+    zh_official: 磁暴步兵
+    en_official: Tesla Trooper
+    template: SovietHeavyAntiVehicleInfantry
+    slang: [磁暴, 电兵, 杨永信, tesla]
+  soviet_natasha:
+    zh_official: 娜塔莎
+    en_official: Natasha
+    template: SovietCommandoTech1
+    slang: [娜塔莎, 狙击手, natasha]
+  soviet_sickle:
+    zh_official: 镰刀机甲
+    en_official: Sickle
+    template: SovietAntiInfantryVehicle
+    slang: [镰刀, 蜘蛛, 跳蚤, sickle]
+  soviet_terror_drone:
+    zh_official: 恐怖机器人
+    en_official: Terror Drone
+    template: SovietScoutVehicle
+    slang: [蜘蛛, 小蜘蛛, 电蜘蛛, 恐机, TD, drone]
+  soviet_bullfrog:
+    zh_official: 牛蛙载具
+    en_official: Bullfrog
+    template: SovietAntiAirShip
+    slang: [牛蛙, 青蛙, 防空船, bullfrog]
+  soviet_hammer_tank:
+    zh_official: 铁锤坦克
+    en_official: Hammer Tank
+    template: SovietAntiVehicleVehicleTech1
+    slang: [铁锤, 锤子, 吸星, hammer]
+  soviet_v4:
+    zh_official: V4火箭发射车
+    en_official: V4 Rocket Launcher
+    template: SovietAntiStructureVehicle
+    slang: [V4, v4, 火箭车]
+  soviet_apocalypse_tank:
+    zh_official: 天启坦克
+    en_official: Apocalypse Tank
+    template: SovietAntiVehicleVehicleTech3
+    slang: [天启, 鱼叉坦克, apoc]
+  soviet_mig:
+    zh_official: 米格战机
+    en_official: MiG Fighter
+    template: SovietFighterAircraft
+    slang: [米格, mig]
+  soviet_twinblade:
+    zh_official: 双刃直升机
+    en_official: Twinblade
+    template: SovietAntiGroundAircraft
+    slang: [双刃, 武装直升机, tb, twinblade]
+  soviet_kirov:
+    zh_official: 基洛夫空艇
+    en_official: Kirov Airship
+    template: SovietBomberAircraft
+    slang: [基洛夫, 飞艇, kirov]
+  soviet_stingray:
+    zh_official: 磁暴快艇
+    en_official: Stingray
+    template: SovietAntiNavyShipTech1
+    slang: [磁暴快艇, 电船, 鳐鱼, stingray]
+  soviet_akula:
+    zh_official: 阿库拉潜艇
+    en_official: Akula Sub
+    template: SovietAntiNavyShipTech2
+    slang: [阿库拉, 潜艇, akula]
+  soviet_dreadnought:
+    zh_official: 无畏战舰
+    en_official: Dreadnought
+    template: SovietAntiStructureShip
+    slang: [无畏, 无畏战舰, 大船, dread]
+
+  # --- 帝国 (E / Empire) ---
+  empire_imperial_warrior:
+    zh_official: 帝国武士
+    en_official: Imperial Warrior
+    template: JapanAntiInfantryInfantry
+    slang: [武士, 帝国武士, 拔刀兵, iw]
+  empire_burst_drone:
+    zh_official: 爆发无人机
+    en_official: Burst Drone
+    template: JapanScoutInfantry
+    slang: [蜻蜓, 无人机, 侦察蜂, drone]
+  empire_tankbuster:
+    zh_official: 坦克杀手
+    en_official: Tankbuster
+    template: JapanAntiVehicleInfantry
+    slang: [帽子, 帽哥, 坦杀, 钻地兵, tb]
+  empire_yuriko:
+    zh_official: 欧米茄百合子
+    en_official: Yuriko Omega
+    template: JapanCommandoTech1
+    slang: [百合子, 小女孩, yuriko]
+  empire_mecha_tengu:
+    zh_official: 机甲天狗
+    en_official: Mecha / Jet Tengu
+    template: JapanAntiInfantryVehicle
+    slang: [天狗, 狗子, tengu]
+  empire_tsunami_tank:
+    zh_official: 海啸坦克
+    en_official: Tsunami Tank
+    template: JapanAntiVehicleVehicleTech1
+    slang: [海啸, tsunami]
+  empire_striker_vx:
+    zh_official: 打击者-VX
+    en_official: Striker / Chopper VX
+    template: JapanAntiAirVehicleTech1
+    slang: [VX, vx, 打击者, 直升机]
+  empire_king_oni:
+    zh_official: 鬼王机甲
+    en_official: King Oni
+    template: JapanAntiVehicleVehicleTech3
+    slang: [鬼王, oni]
+  empire_wave_force_artillery:
+    zh_official: 波能坦克
+    en_official: Wave-Force Artillery
+    template: JapanAntiStructureVehicle
+    slang: [波能, 波能炮, wfa]
+  empire_yari_minisub:
+    zh_official: 长枪迷你潜艇
+    en_official: Yari Mini-Sub
+    template: JapanAntiNavyShipTech1
+    slang: [长枪, 小潜艇, 鱼雷艇, yari]
+  empire_sea_wing:
+    zh_official: 海翼
+    en_official: Sea-Wing / Sky-Wing
+    template: JapanAntiAirShip
+    slang: [海翼, 天翼, seawing]
+  empire_naginta_cruiser:
+    zh_official: 剃刀巡洋舰
+    en_official: Naginata Cruiser
+    template: JapanAntiNavyShipTech2
+    slang: [剃刀, 薙刀, 巡洋舰, nagi]
+  empire_shogun_battleship:
+    zh_official: 将军战列舰
+    en_official: Shogun Battleship
+    template: JapanAntiStructureShip
+    slang: [将军, 战列舰, shogun]
+
+  # --- 通用 ---
+  harvester:
+    zh_official: 矿车
+    en_official: Ore Collector
+    template: GenericOreCollector
+    slang: [矿车, 采矿车, 农民, harvester]
+
+buildings_and_terms:
+  重工: 战车工厂 (War Factory / Mecha Bay)
+  船厂: 海军船坞 (Naval Yard / Imperial Docks)
+  机场: 空军基地 (Airfield)
+  兵营: 兵营 (Boot Camp / Barracks / Instant Dojo)
+  大电: 苏联超级反应堆 (Super Reactor)
+  光谱塔: 盟军光谱防御塔 (Spectrum Tower)
+  核心: 帝国纳米核心 (Nanocore)
+  起重机: 苏联起重机 (Crusher Crane)
+  油井: 中立科技油井 (Tech Oil Derrick)
+  卖本: 卖掉主基地(MCV)换钱和步兵打极限爆发/大招
+  T1 / T2 / T3: 一本/二本/三本科技等级
+  海3陆4: 3矿开在海矿、4矿开在陆矿的经典扩矿顺序
+  慢三 / 速4矿: 先造兵压制再开三矿 / 优先经济快速开出四矿
+  拉围墙: 建筑或矿车周围快速拉围墙防步兵/蜘蛛/核心拆毁
+  占中: 抢占地图中心建筑或高地建立视野与火力控制
+  一波: Timing Push / All-in，在科技或兵力窗口集中推进决胜
+  大招: Cheese / 高风险奇袭打法（如卖本机场、激流冷冻、卖本爆天狗）
+  针对战术: 针对对手特定开局或地图结构的克制流程
+  泰山压顶: 苏联对盟军经典压制体系（参考 BV1264y1F7Pf P10 / cv7306876）
+  百花齐放: 盟军机场+冷冻+多线骚扰混合运营体系（参考 BV1264y1F7Pf P04 / cv7707358）

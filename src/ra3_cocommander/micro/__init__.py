@@ -1,3 +1,13 @@
-from .controllers import FocusFireController, MicroCommand, PullLowHpController
+from .controllers import (
+    FocusFireController,
+    MicroCommand,
+    PullLowHpController,
+    SecondaryAbilityController,
+)
 
-__all__ = ["FocusFireController", "MicroCommand", "PullLowHpController"]
+__all__ = [
+    "FocusFireController",
+    "MicroCommand",
+    "PullLowHpController",
+    "SecondaryAbilityController",
+]

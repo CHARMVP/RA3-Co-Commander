@@ -13,10 +13,11 @@ from ra3_cocommander.knowledge.loader import KnowledgeBase, MapZone
 @dataclass(frozen=True)
 class MicroCommand:
     unit_ids: list[int]
-    action: str  # "move" | "attack_move" | "attack" | "guard" | "stop"
+    action: str  # "move" | "attack_move" | "attack" | "guard" | "stop" | "ability"
     x: float = 0.0
     y: float = 0.0
     target_id: int = 0
+    ability_msg_kind: int = 0
     reason: str = ""
 
 
@@ -160,3 +161,87 @@ class FocusFireController:
                 reason=f"focus_fire({best_enemy.unit_type}#{best_enemy.id}, score={best_score:.1f})",
             )
         ]
+
+
+class SecondaryAbilityController:
+    """Deterministic unit secondary-ability (F-key) trigger with per-unit cooldowns."""
+
+    DEFENSIVE_ABILITIES = frozenset(
+        {"nano_deflector", "riot_shield", "evacuate_passengers", "flea_jump", "reactive_armor"}
+    )
+    OFFENSIVE_ABILITIES = frozenset(
+        {"leech_beam", "target_painter", "shrink_ray", "magnetic_harpoon", "molotov_cocktail", "magnetic_mine"}
+    )
+
+    def __init__(
+        self,
+        kb: KnowledgeBase,
+        *,
+        defensive_hp_ratio: float = 0.45,
+        offensive_target_hp_ratio: float = 0.65,
+        ability_range: float = 280.0,
+        cooldown_s: float = 10.0,
+    ) -> None:
+        self.kb = kb
+        self.defensive_hp_ratio = defensive_hp_ratio
+        self.offensive_target_hp_ratio = offensive_target_hp_ratio
+        self.ability_range = ability_range
+        self.cooldown_s = cooldown_s
+        self._last_used: dict[int, float] = {}
+
+    def evaluate(
+        self,
+        units: list[FriendlyUnit],
+        visible_enemies: list[VisibleEnemy],
+        *,
+        now: float | None = None,
+    ) -> list[MicroCommand]:
+        if not units or not visible_enemies:
+            return []
+        t = time.monotonic() if now is None else now
+        ability_msg = self.kb.native_orders.get("use_secondary_ability", 0)
+        commands: list[MicroCommand] = []
+
+        for u in units:
+            if t - self._last_used.get(u.id, -1e9) < self.cooldown_s:
+                continue
+            spec = self.kb.units.get(u.unit_type)
+            if not spec or not spec.secondary_ability:
+                continue
+            ability = spec.secondary_ability
+
+            nearest: VisibleEnemy | None = None
+            nearest_d = 1e9
+            for e in visible_enemies:
+                d = _dist(u.x, u.y, e.x, e.y)
+                if d < nearest_d:
+                    nearest_d = d
+                    nearest = e
+            if nearest is None or nearest_d > self.ability_range:
+                continue
+
+            if ability in self.DEFENSIVE_ABILITIES and u.hp_ratio <= self.defensive_hp_ratio:
+                self._last_used[u.id] = t
+                commands.append(
+                    MicroCommand(
+                        unit_ids=[u.id],
+                        action="ability",
+                        ability_msg_kind=ability_msg,
+                        reason=f"ability({ability}, hp={u.hp_ratio:.0%})",
+                    )
+                )
+            elif ability in self.OFFENSIVE_ABILITIES and (
+                nearest.hp_ratio <= self.offensive_target_hp_ratio
+                or "armor" in self.kb.unit_roles(nearest.unit_type)
+            ):
+                self._last_used[u.id] = t
+                commands.append(
+                    MicroCommand(
+                        unit_ids=[u.id],
+                        action="ability",
+                        target_id=nearest.id,
+                        ability_msg_kind=ability_msg,
+                        reason=f"ability({ability}->{nearest.unit_type}#{nearest.id})",
+                    )
+                )
+        return commands

@@ -24,15 +24,17 @@ cmd /c native\build.bat
 .\native\build\native_tests.exe --game "<path-to>\Data\ra3_1.12.game"
 ```
 
-### 3. Run End-to-End Tests & Interactive Co-Commander CLI
+### 3. Run End-to-End Tests & Interactive Co-Commander CLI / Desktop Panel
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 
-# Try interactive console against the x86 bridge simulator:
+# Try continuous 10 Hz async console or desktop E-Stop panel against the x86 bridge simulator:
 .\native\build\ra3_bridge_sim.exe
 # In another terminal:
 .\.venv\Scripts\ra3-cocommander.exe run --pipe \\.\pipe\RA3CoCommander.sim
+# Or launch the always-on-top status & E-Stop desktop panel:
+.\.venv\Scripts\ra3-cocommander.exe panel --pipe \\.\pipe\RA3CoCommander.sim
 ```
 
 ## Documentation
@@ -48,3 +50,4 @@ cmd /c native\build.bat
 - [Ra3-Copilot](https://github.com/ProbiusOfficial/Ra3-Copilot) — Technical reference for RA3 v1.12 in-process object layout (`Thing`, `AIUpdate`), player/economy offsets, and external agent bridge patterns (ideas only; no source code reused).
 - [Tacticore](https://github.com/RA3-Remix-AI/Tacticore) — Architectural reference for hierarchical LLM macro command, bounded prompt budgets, multi-stage command ledger (`proposed -> validated -> accepted -> observed_effect -> feedback`), and safe stop/handback verification.
 - [RA3 Mod SDK (ModDB)](https://www.moddb.com/games/cc-red-alert-3/downloads/ra3-mod-sdk) & [RA3 World Builder (C&C Labs)](https://www.cnclabs.com/maps/redalert3/worldbuilder/) — Official modding and map-scripting resources referenced to confirm runtime interface boundaries.
+- [【视频合集】数十套战术系统教学，带你快速入门红警3对战（BV1264y1F7Pf）](https://www.bilibili.com/video/BV1264y1F7Pf/) — 32-episode Vanilla RA3 v1.12 1v1 tactical guide by `@美凌格IFV` / 决胜讲坛制作组 (plus companion Bilibili columns `cv7306876`, `cv7707358`, `cv8479523`, `cv50513203`), archived as raw index in [knowledge/raw_sources/](./knowledge/raw_sources/) and referenced for Chinese RA3 slang ([slang.yaml](./knowledge/vanilla_1.12/slang.yaml)) and baseline Soviet/Allied/Empire macro skills.

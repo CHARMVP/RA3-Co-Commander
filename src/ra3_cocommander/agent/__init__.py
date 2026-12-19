@@ -1,5 +1,7 @@
 from .ledger import CommandLedger, LedgerEntry
 from .orchestrator import (
+    AsyncStrategicOrchestrator,
+    EffectObserver,
     OpenAICompatibleProvider,
     RuleBasedFallbackProvider,
     StrategicDecision,
@@ -8,7 +10,9 @@ from .orchestrator import (
 from .reflector import PostMatchReflector
 
 __all__ = [
+    "AsyncStrategicOrchestrator",
     "CommandLedger",
+    "EffectObserver",
     "LedgerEntry",
     "OpenAICompatibleProvider",
     "PostMatchReflector",

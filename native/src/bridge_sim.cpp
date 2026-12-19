@@ -16,6 +16,14 @@
 
 namespace {
 
+struct SimOreNode {
+    uint32_t id = 0;
+    std::string zone_name;
+    bool is_water = false;
+    bool occupied = false;
+    double x = 0.0, y = 0.0, z = 0.0, angle = 0.0;
+};
+
 struct SimUnit {
     uint32_t id = 0;
     std::string unit_type;
@@ -53,6 +61,11 @@ public:
         };
         ownership_.reclaim_unit_to_player(109);
         ownership_.reclaim_building_to_player(802); // player-owned war factory
+        ore_nodes_ = {
+            {9001, "main_base", false, true,  420.0,  380.0, 0.0, 0.0},
+            {9002, "north_ore", false, false, 950.0, 1450.0, 0.0, 1.57},
+            {9003, "south_ore", true,  false, 1350.0, 550.0, 0.0, 3.14},
+        };
     }
 
     void tick() {
@@ -108,6 +121,9 @@ public:
         return out;
     }
 
+    bool push_enabled() const { return push_enabled_.load(); }
+    void set_push_enabled(bool v) { push_enabled_.store(v); }
+
     void on_watchdog_timeout() {
         std::lock_guard<std::mutex> lk(mu_);
         const size_t n = ownership_.release_all_leases();
@@ -134,6 +150,12 @@ public:
             return "{\"type\":\"heartbeat_ack\",\"ok\":true,\"frame\":" + std::to_string(frame_) +
                    ",\"active_leases\":" + std::to_string(ownership_.active_lease_count()) +
                    ",\"watchdog_releases\":" + std::to_string(watchdog_releases_) + "}";
+        }
+        if (type == "subscribe_push") {
+            bool enabled = true;
+            ra3cc::minijson::get_bool(req, "enabled", enabled);
+            push_enabled_.store(enabled);
+            return "{\"type\":\"cmd_ack\",\"op\":\"subscribe_push\",\"accepted\":true}";
         }
         if (type == "get_snapshot") {
             return build_snapshot_locked();
@@ -210,6 +232,11 @@ public:
                         } else if (action == "stop") {
                             u.has_move_target = false;
                             u.attack_target_id = 0;
+                        } else if (action == "ability") {
+                            u.last_order = "ability";
+                            if (target_id != 0) u.attack_target_id = target_id;
+                        } else if (action == "stance_hold_position" || action == "stance_guard" || action == "stance_aggressive") {
+                            u.last_order = action;
                         }
                         ++applied;
                         break;
@@ -234,15 +261,76 @@ public:
             }
             return "{\"type\":\"cmd_ack\",\"op\":\"delegation_update\",\"accepted\":true}";
         }
+        if (type == "attach_native_ai") {
+            ownership_.set_ai_paused(false);
+            ownership_.set_macro_gate(ra3cc::MacroGate::Advance);
+            return "{\"type\":\"cmd_ack\",\"op\":\"attach_native_ai\",\"accepted\":true}";
+        }
+        if (type == "build_order") {
+            std::string op, structure;
+            double x = 0.0, y = 0.0;
+            ra3cc::minijson::get_string(req, "op", op);
+            ra3cc::minijson::get_string(req, "structure", structure);
+            const bool has_xy = ra3cc::minijson::get_double(req, "x", x) && ra3cc::minijson::get_double(req, "y", y);
+            if (op == "build_refinery_at_ore" || (op == "place_structure" && structure == "refinery")) {
+                SimOreNode* chosen = nullptr;
+                double best_d = 1e18;
+                for (auto& node : ore_nodes_) {
+                    if (node.occupied) continue;
+                    double d = has_xy ? std::hypot(node.x - x, node.y - y) : 0.0;
+                    if (!chosen || d < best_d) {
+                        best_d = d;
+                        chosen = &node;
+                    }
+                }
+                if (!chosen) {
+                    return "{\"type\":\"cmd_ack\",\"op\":\"build_order\",\"accepted\":false,\"reason\":\"no_free_ore_node\"}";
+                }
+                if (credits_ < 2000) {
+                    return "{\"type\":\"cmd_ack\",\"op\":\"build_order\",\"accepted\":false,\"reason\":\"insufficient_credits\"}";
+                }
+                credits_ -= 2000;
+                chosen->occupied = true;
+                const uint32_t new_id = next_building_id_++;
+                units_.push_back({new_id, "soviet_refinery", true, true, chosen->x, chosen->y, 1500, 1500, 0, false, 0, 0, 0, "built"});
+                pending_events_.push_back(
+                    "{\"type\":\"game_event\",\"event\":\"structure_placed\",\"frame\":" +
+                    std::to_string(frame_) + ",\"unit_id\":" + std::to_string(new_id) +
+                    ",\"x\":" + std::to_string(chosen->x) + ",\"y\":" + std::to_string(chosen->y) + "}");
+                std::ostringstream os;
+                os << "{\"type\":\"cmd_ack\",\"op\":\"build_order\",\"accepted\":true,\"reason\":\"refinery_placed_on_"
+                   << chosen->zone_name << "\",\"applied_unit_count\":1}";
+                return os.str();
+            }
+            if (op == "queue_structure" || op == "cancel_structure" || op == "place_structure" ||
+                op == "sell_structure" || op == "queue_unit") {
+                return "{\"type\":\"cmd_ack\",\"op\":\"build_order\",\"accepted\":true,\"reason\":\"ok\",\"applied_unit_count\":1}";
+            }
+            return "{\"type\":\"cmd_ack\",\"op\":\"build_order\",\"accepted\":false,\"reason\":\"unsupported_build_op\"}";
+        }
         if (type == "sim_player_reclaim") {
             uint32_t uid = 0;
             ra3cc::minijson::get_uint(req, "unit_id", uid);
             auto notice = ownership_.reclaim_unit_to_player(uid);
+            pending_events_.push_back(
+                "{\"type\":\"game_event\",\"event\":\"unit_reclaimed\",\"frame\":" +
+                std::to_string(frame_) + ",\"unit_id\":" + std::to_string(notice.unit_id) +
+                ",\"lease_id\":\"" + ra3cc::minijson::escape(notice.from_lease_id) + "\"}");
             std::ostringstream os;
             os << "{\"type\":\"cmd_ack\",\"op\":\"sim_player_reclaim\",\"accepted\":true"
                << ",\"unit_id\":" << notice.unit_id
                << ",\"from_lease_id\":\"" << ra3cc::minijson::escape(notice.from_lease_id) << "\"}";
             return os.str();
+        }
+        if (type == "sim_base_attacked") {
+            double bx = 400.0, by = 400.0;
+            ra3cc::minijson::get_double(req, "x", bx);
+            ra3cc::minijson::get_double(req, "y", by);
+            std::ostringstream ev;
+            ev << "{\"type\":\"game_event\",\"event\":\"base_attacked\",\"frame\":" << frame_
+               << ",\"x\":" << bx << ",\"y\":" << by << "}";
+            pending_events_.push_back(ev.str());
+            return "{\"type\":\"cmd_ack\",\"op\":\"sim_base_attacked\",\"accepted\":true}";
         }
         if (type == "sim_unit_born") {
             uint32_t uid = 0, producer = 0;
@@ -250,6 +338,11 @@ public:
             ra3cc::minijson::get_uint(req, "producer_id", producer);
             auto owner = ownership_.on_unit_born(uid, producer);
             units_.push_back({uid, "soviet_hammer_tank", true, true, 450, 450, 400, 400, 22, false, 0, 0, 0, "idle"});
+            pending_events_.push_back(
+                "{\"type\":\"game_event\",\"event\":\"unit_born\",\"frame\":" +
+                std::to_string(frame_) + ",\"unit_id\":" + std::to_string(uid) +
+                ",\"producer_id\":" + std::to_string(producer) +
+                ",\"owner\":\"" + std::string(ra3cc::owner_name(owner)) + "\"}");
             std::ostringstream os;
             os << "{\"type\":\"cmd_ack\",\"op\":\"sim_unit_born\",\"accepted\":true,\"owner\":\""
                << ra3cc::owner_name(owner) << "\"}";
@@ -272,7 +365,9 @@ private:
         std::ostringstream os;
         os << std::fixed << std::setprecision(1);
         os << "{\"type\":\"state_snapshot\",\"frame\":" << frame_
-           << ",\"credits\":3200,\"power_produced\":150,\"power_consumed\":100"
+           << ",\"seq\":" << (++seq_)
+           << ",\"match_state\":\"skirmish\""
+           << ",\"credits\":" << credits_ << ",\"power_produced\":150,\"power_consumed\":100"
            << ",\"ai_paused\":" << (ownership_.ai_paused() ? "true" : "false")
            << ",\"macro_gate\":\"" << (ownership_.macro_gate() == ra3cc::MacroGate::Hold ? "hold" : "advance") << "\""
            << ",\"friendly_units\":[";
@@ -302,16 +397,33 @@ private:
                << "\",\"x\":" << u.x << ",\"y\":" << u.y
                << ",\"hp\":" << u.hp << ",\"hp_max\":" << u.hp_max << "}";
         }
-        os << "]}";
+        os << "],\"ore_nodes\":[";
+        first = true;
+        for (const auto& n : ore_nodes_) {
+            if (!first) os << ",";
+            first = false;
+            os << "{\"id\":" << n.id
+               << ",\"zone_name\":\"" << n.zone_name
+               << "\",\"is_water\":" << (n.is_water ? "true" : "false")
+               << ",\"occupied\":" << (n.occupied ? "true" : "false")
+               << ",\"x\":" << n.x << ",\"y\":" << n.y << ",\"z\":" << n.z
+               << ",\"angle\":" << n.angle << "}";
+        }
+        os << "],\"producers\":[801,802]}";
         return os.str();
     }
 
     std::mutex mu_;
     ra3cc::OwnershipManager ownership_;
     std::vector<SimUnit> units_;
+    std::vector<SimOreNode> ore_nodes_;
     std::vector<std::string> pending_events_;
+    int32_t credits_ = 3200;
+    uint32_t next_building_id_ = 850;
     uint32_t frame_ = 1;
+    mutable uint32_t seq_ = 0;
     uint32_t watchdog_releases_ = 0;
+    std::atomic<bool> push_enabled_{false};
 };
 
 }  // namespace
@@ -320,17 +432,23 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, on_sigint);
     std::string pipe_name = "\\\\.\\pipe\\RA3CoCommander.sim";
     uint32_t heartbeat_ms = 1500;
+    bool push_on_start = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--pipe" && i + 1 < argc) pipe_name = argv[++i];
         else if (a == "--heartbeat-ms" && i + 1 < argc) heartbeat_ms = static_cast<uint32_t>(std::stoul(argv[++i]));
+        else if (a == "--push") push_on_start = true;
     }
 
     SkirmishSim sim;
+    sim.set_push_enabled(push_on_start);
     ra3cc::PipeServer server(
         pipe_name,
         [&](const std::string& req) { return sim.handle_request(req); },
-        [&]() { sim.on_watchdog_timeout(); },
+        [&]() {
+            sim.set_push_enabled(push_on_start);
+            sim.on_watchdog_timeout();
+        },
         heartbeat_ms);
 
     if (!server.start()) {
@@ -342,6 +460,12 @@ int main(int argc, char** argv) {
     while (!g_quit.load()) {
         Sleep(100);  // 10 Hz logic ticks
         sim.tick();
+        if (sim.push_enabled()) {
+            for (const auto& ev : sim.drain_events()) {
+                server.push_frame(ev);
+            }
+            server.push_frame(sim.build_snapshot_json());
+        }
     }
     server.stop();
     return 0;

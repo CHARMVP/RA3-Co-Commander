@@ -1,6 +1,8 @@
 #include "ownership.hpp"
 #include "pe_verify.hpp"
 #include "pipe_server.hpp"
+#include "ra3_engine.hpp"
+#include "x86_hook.hpp"
 #include <cassert>
 #include <iostream>
 #include <string>
@@ -97,6 +99,77 @@ void test_minijson_roundtrip() {
     check(get_bool(j, "pause", pause) && pause, "minijson bool parse");
 }
 
+__declspec(noinline) int __cdecl sample_hook_target(int a, int b) {
+    volatile int sum = a * 3 + b * 5 + 7;
+    return sum;
+}
+
+ra3cc::InlineHook g_sample_hook;
+int g_hook_hits = 0;
+
+int __cdecl sample_hook_detour(int a, int b) {
+    ++g_hook_hits;
+    using Fn = int(__cdecl*)(int, int);
+    return g_sample_hook.original<Fn>()(a, b) + 1000;
+}
+
+void test_x86_hook_and_lde() {
+    using namespace ra3cc;
+    // Verify LDE on real RA3 v1.12 Retail function prologues:
+    const uint8_t dispatch_pro[] = { 0x81, 0xEC, 0x98, 0x02, 0x00, 0x00, 0x53, 0x55 };
+    check(decode_x86_insn_len(dispatch_pro, sizeof(dispatch_pro)) == 6, "LDE decodes dispatch sub esp,0x298 (6B)");
+
+    const uint8_t born_pro[] = { 0x8B, 0x44, 0x24, 0x04, 0x8B, 0x80, 0x80, 0x03, 0x00, 0x00 };
+    check(decode_x86_insn_len(born_pro, sizeof(born_pro)) == 4, "LDE decodes born_target mov eax,[esp+4] (4B)");
+    check(decode_x86_insn_len(born_pro + 4, sizeof(born_pro) - 4) == 6, "LDE decodes born_target mov eax,[eax+0x380] (6B)");
+
+    const uint8_t release_pro[] = { 0xA1, 0x98, 0x75, 0xCD, 0x00, 0x56 };
+    check(decode_x86_insn_len(release_pro, sizeof(release_pro)) == 5, "LDE decodes release mov eax,[moffs] (5B)");
+
+    // Real in-process x86 trampoline hook install, detour, original call, and clean uninstall:
+    const int before = sample_hook_target(4, 2);
+    check(before == 29, "sample target baseline before hook");
+
+    std::string err;
+    check(g_sample_hook.install(reinterpret_cast<void*>(&sample_hook_target),
+                                reinterpret_cast<void*>(&sample_hook_detour), &err),
+          "InlineHook installs trampoline on real x86 function");
+    const int hooked = sample_hook_target(4, 2);
+    check(hooked == 1029 && g_hook_hits == 1, "InlineHook routes to detour and invokes original trampoline");
+
+    check(g_sample_hook.uninstall(), "InlineHook uninstalls cleanly");
+    const int after = sample_hook_target(4, 2);
+    check(after == 29 && g_hook_hits == 1, "sample target restored identically after uninstall");
+}
+
+void test_session_guard_and_command_queue() {
+    using namespace ra3cc;
+    SessionGuardState sp{true, false, 1};
+    SessionGuardState mp{true, true, 2};
+    SessionGuardState lobby{false, false, 1};
+    check(msg_kind::kSelectBegin == 0x1F5u && msg_kind::kSelectEnd == 0x1F7u,
+          "selection message range strictly bounded to 0x1F5..0x1F7");
+    check(sp.allow_activation(), "SessionGuard allows single-player skirmish");
+    check(!mp.allow_activation(), "SessionGuard blocks multiplayer session");
+    check(!lobby.allow_activation(), "SessionGuard blocks non-skirmish state");
+
+    MainThreadCommandQueue q;
+    q.push_order({"L1", "move", {101, 102}, 900.0, 1400.0, 0.0, 0, 0});
+    q.request_attach_native_ai();
+    check(q.pending_count() == 1, "MainThreadCommandQueue enqueues order");
+    check(q.consume_attach_ai_request(), "MainThreadCommandQueue consumes attach AI request once");
+    check(!q.consume_attach_ai_request(), "attach AI request cleared after consume");
+    auto drained = q.drain_orders();
+    check(drained.size() == 1 && drained[0].action == "move" && q.pending_count() == 0,
+          "MainThreadCommandQueue drains cleanly");
+
+    q.push_build_order({"build_refinery_at_ore", "refinery", 801, 0x1234, 1, 950.0, 1450.0, 0.0, 1.57, true});
+    check(q.pending_count() == 1, "MainThreadCommandQueue enqueues build order");
+    auto bdrained = q.drain_build_orders();
+    check(bdrained.size() == 1 && bdrained[0].op == "build_refinery_at_ore" && bdrained[0].has_location,
+          "MainThreadCommandQueue drains build orders cleanly");
+}
+
 void test_pe_verify_negative_and_real(const std::string& game_path) {
     // Negative test: invalid buffer must fail closed.
     std::vector<uint8_t> bogus(512, 0x90);
@@ -122,6 +195,8 @@ int main(int argc, char** argv) {
     test_ownership_three_way_and_leases();
     test_production_inheritance_and_macro_gate();
     test_minijson_roundtrip();
+    test_x86_hook_and_lde();
+    test_session_guard_and_command_queue();
     test_pe_verify_negative_and_real(game_path);
     std::cout << "ALL NATIVE TESTS PASSED (" << g_passed << " assertions)\n";
     return 0;

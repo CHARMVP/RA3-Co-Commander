@@ -7,6 +7,20 @@ units:
     cost: 100
     tier: 1
     secondary_ability: molotov_cocktail
+  soviet_war_bear:
+    template: SovietScoutInfantry
+    faction: soviet
+    roles: [scout, infantry, amphibious]
+    cost: 225
+    tier: 1
+    secondary_ability: roar
+  soviet_terror_drone:
+    template: SovietScoutVehicle
+    faction: soviet
+    roles: [scout, vehicle, amphibious]
+    cost: 600
+    tier: 1
+    secondary_ability: stasis_ray
   soviet_flak_trooper:
     template: SovietAntiVehicleInfantry
     faction: soviet
@@ -63,6 +77,13 @@ units:
     cost: 200
     tier: 1
     secondary_ability: riot_shield
+  allied_attack_dog:
+    template: AlliedScoutInfantry
+    faction: allied
+    roles: [scout, infantry, amphibious]
+    cost: 200
+    tier: 1
+    secondary_ability: bark
   allied_guardian_tank:
     template: AlliedAntiVehicleVehicleTech1
     faction: allied
@@ -94,10 +115,17 @@ units:
   empire_mecha_tengu:
     template: JapanAntiInfantryVehicle
     faction: empire
-    roles: [vehicle, air, anti_infantry, anti_air, amphibious]
+    roles: [scout, vehicle, air, anti_infantry, anti_air, amphibious]
     cost: 800
     tier: 1
     secondary_ability: jet_tengu_transform
+  empire_burst_drone:
+    template: JapanScoutInfantry
+    faction: empire
+    roles: [scout, air]
+    cost: 300
+    tier: 1
+    secondary_ability: self_destruct
   empire_tsunami_tank:
     template: JapanAntiVehicleVehicleTech1
     faction: empire

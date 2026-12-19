@@ -34,6 +34,16 @@ struct BuildProfile {
     uint32_t fog_func;
     uint32_t rva_money;         // 0 if unverified for profile
     uint32_t rva_player_id;     // 0 if unverified for profile
+    uint32_t player_list_ptr;   // global ThePlayerList** VA (0 if unverified)
+    uint32_t game_logic_ptr;    // global TheGameLogic** VA (0 if unverified)
+    uint32_t thing_factory_ptr; // global TheThingFactory** VA (0 if unverified)
+    uint32_t message_stream_ptr;// global TheMessageStream** VA (0 if unverified)
+    uint32_t ai_attack_object;  // AIUpdate::privateAttackObject (0 if unverified)
+    uint32_t ai_move_to_pos;    // AIUpdate::privateMoveToPosition (0 if unverified)
+    uint32_t msg_append_obj_id; // GameMessage::appendObjectIDArgument (0 if unverified)
+    uint32_t msg_append_int;    // GameMessage::appendIntegerArgument (0 if unverified)
+    uint32_t msg_append_real;   // GameMessage::appendRealArgument (0 if unverified)
+    uint32_t msg_append_loc;    // GameMessage::appendLocationArgument (0 if unverified)
 };
 
 inline constexpr BuildProfile kRetailProfile = {
@@ -55,6 +65,16 @@ inline constexpr BuildProfile kRetailProfile = {
     0x00542DF0u,
     0x006CFDFEu,
     0x000FF95Bu,
+    0x00CE8C9Cu,
+    0x00CD8CE4u,
+    0x00CE6C58u,
+    0x00CE2FC0u,
+    0x0076E690u,
+    0x006EFF70u,
+    0x006002C0u,
+    0x00600240u,
+    0x00600260u,
+    0x00603060u,
 };
 
 inline constexpr BuildProfile kSteamProfile = {
@@ -74,6 +94,16 @@ inline constexpr BuildProfile kSteamProfile = {
     0x00533CF0u,
     0x008BE470u,
     0x00584410u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
+    0u,
     0u,
     0u,
 };

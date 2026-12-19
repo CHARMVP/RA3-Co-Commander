@@ -1,15 +1,18 @@
-"""Post-match offline reflector: summarizes CommandLedger into candidate skills only."""
+"""Post-match offline reflector & human-gated candidate Skill promotion."""
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .ledger import CommandLedger
+from .ledger import CommandLedger, LedgerEntry
 
 
 class PostMatchReflector:
-    """Writes unverified post-match lessons ONLY into skills/_candidates/ for human review."""
+    """Writes unverified post-match lessons ONLY into skills/_candidates/ and promotes only with human approval."""
+
+    VALID_LAYERS = ("macro", "tactics", "micro")
 
     def __init__(self, repo_root: Path) -> None:
         self.repo_root = Path(repo_root)
@@ -23,6 +26,10 @@ class PostMatchReflector:
         rejected = [e for e in entries if e.stage == "validated" and not e.payload.get("valid")]
         effects = [e for e in entries if e.stage == "observed_effect"]
         feedbacks = [e for e in entries if e.stage == "feedback"]
+
+        chains: dict[str, list[LedgerEntry]] = defaultdict(list)
+        for e in entries:
+            chains[e.decision_id].append(e)
 
         used_skills: set[str] = set()
         for e in proposed:
@@ -53,8 +60,17 @@ class PostMatchReflector:
             f"- 桥接接受数：{len(accepted)}",
             f"- 观测到效果记录：{len(effects)}",
             "",
-            "## 观测效果与经验建议",
+            "## 因果时间线",
         ]
+        for dec_id, dec_entries in chains.items():
+            stages = " -> ".join(e.stage for e in dec_entries)
+            order = next(
+                (str(e.payload.get("player_order", "")) for e in dec_entries if e.stage == "proposed"),
+                "",
+            )
+            lines.append(f"- `{dec_id}` (`{stages}`): {order}")
+
+        lines.extend(["", "## 观测效果与经验建议"])
         if effects:
             for ef in effects:
                 lines.append(f"- [frame {ef.frame}] {ef.payload.get('summary', '')}")
@@ -68,3 +84,27 @@ class PostMatchReflector:
 
         out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return out_path
+
+    def promote_candidate(
+        self,
+        candidate_path: Path,
+        *,
+        approved_by_human: bool,
+        target_layer: str = "tactics",
+    ) -> Path:
+        """Promotes an audited candidate into verified skills/{layer}/; refuses without human approval."""
+        if not approved_by_human:
+            raise PermissionError("Refusing to promote candidate skill without explicit human approval")
+        if target_layer not in self.VALID_LAYERS:
+            raise ValueError(f"Invalid target layer: {target_layer}")
+        src = Path(candidate_path)
+        if not src.is_file():
+            raise FileNotFoundError(f"Candidate skill not found: {src}")
+
+        text = src.read_text(encoding="utf-8")
+        promoted_text = text.replace("status: candidate_unverified", "status: verified")
+        dest_dir = self.repo_root / "skills" / target_layer
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / src.name
+        dest.write_text(promoted_text, encoding="utf-8")
+        return dest

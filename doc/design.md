@@ -157,6 +157,7 @@ NATIVE_AI ───────────────────────�
 | Python → DLL | `lease_acquire` | 请求从 `NATIVE_AI` 租借指定单位 ID（或按条件匹配）并设置 `ttl_frames` |
 | Python → DLL | `lease_renew` / `lease_release` | 续约或提前归还控制权给 `NATIVE_AI` |
 | Python → DLL | `squad_order` | 对指定 `lease_id`（或其子集 `unit_ids`）下发语义原生指令（`move` / `attack_move` / `attack` / `guard` / `stop` / `ability`） |
+| Python → DLL | `build_order` | Agent 底层基建操作原语：直接构造 `0x207`/`0x208`/`0x209`/`0x20A`/`0x205` 原生消息（含在空闲矿位 `OreNode` 自动排队与吸附放置矿场 `build_refinery_at_ore`） |
 | Python → DLL | `delegation_update` | 调整原生 AI 暂停/恢复、宏观生产门控或建筑托管状态 |
 | Python → DLL | `estop` | 紧急停止：立即清空待派发队列、释放全部 `AGENT_LEASE`、可选暂停原生 AI |
 | DLL → Python | `cmd_ack` | 权威回执：`accepted` / `rejected(reason)` / `applied_unit_count` |
@@ -169,6 +170,7 @@ NATIVE_AI ───────────────────────�
   - `defend_area`（驻守矿区/要道，超出警戒半径不追击）
   - `rally_and_assault`（先在真实队员位置集结，达 2/3 或超时后攻击移动）
   - `flank_harass`（绕路打击矿车/后排，遇强拦截即撤离）
+  - `scout_recon`（派 1～2 个侦察单位按航点巡查探图，可开启固守模式，遇强威胁按斥力向量避开敌方火力）
   - `retreat_regroup`（有序撤回集合点并交还原生 AI 维修/补员）
 - **Deterministic Micro Controllers（5～15 Hz 评估，节流发令）**：
   - 评估频率（如 10 Hz）≠ 发令频率：同一单位对相同目标/相近坐标的重复指令做去重与最小间隔冷却（如 `>= 300 ms`），避免打断单位攻击前摇；

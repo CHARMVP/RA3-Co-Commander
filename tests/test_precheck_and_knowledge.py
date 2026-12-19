@@ -48,6 +48,24 @@ def test_knowledge_base_loads_and_scores_counters() -> None:
     guard_score = kb.target_score(squad, "allied_guardian_tank", 0.7, 150.0)
     assert vind_score > guard_score
 
+    # Verify Chinese/English RA3 slang resolution (slang.yaml).
+    assert kb.resolve_unit_slang("PK") == "allied_peacekeeper"
+    assert kb.resolve_unit_slang("冷冻") == "allied_cryocopter"
+    assert kb.resolve_unit_slang("牛蛙") == "soviet_bullfrog"
+    assert kb.resolve_unit_slang("天狗") == "empire_mecha_tengu"
+    assert kb.resolve_unit_slang("怎么克制维和轰炸机") == "allied_vindicator"
+
+
+def test_macro_skills_cover_all_three_factions() -> None:
+    router = SkillRouter(REPO_ROOT)
+    for faction, expected_id in (
+        ("soviet", "macro-soviet-fast-armor"),
+        ("allied", "macro-allied-fast-airfield-expand"),
+        ("empire", "macro-empire-standard-expand"),
+    ):
+        loaded = router.route({"economy", "expand"}, faction=faction, max_skills=3)
+        assert expected_id in [s.meta.id for s in loaded], f"Missing {expected_id} for {faction}"
+
 
 def test_skill_router_ignores_candidates_and_enforces_budget(tmp_path: Path) -> None:
     # Copy verified skills into a temp root and place an unverified candidate file.

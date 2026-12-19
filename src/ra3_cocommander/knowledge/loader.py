@@ -47,6 +47,8 @@ class KnowledgeBase:
         self.maps: dict[str, dict[str, MapZone]] = {}
         self.native_orders: dict[str, int] = {}
         self.hotkeys: dict[str, str] = {}
+        self.slang_to_unit: dict[str, str] = {}
+        self.slang_terms: dict[str, str] = {}
         self._load()
 
     def _load(self) -> None:
@@ -96,6 +98,34 @@ class KnowledgeBase:
         if hk_file.is_file():
             hdata = yaml.safe_load(hk_file.read_text(encoding="utf-8")) or {}
             self.hotkeys = {k: str(v) for k, v in (hdata.get("hotkeys") or {}).items()}
+
+        slang_file = base / "slang.yaml"
+        if slang_file.is_file():
+            sdata = yaml.safe_load(slang_file.read_text(encoding="utf-8")) or {}
+            for uid, raw in (sdata.get("units") or {}).items():
+                for alias in (
+                    [uid, raw.get("zh_official", ""), raw.get("en_official", ""), raw.get("template", "")]
+                    + list(raw.get("slang") or ())
+                ):
+                    key = str(alias).strip().lower()
+                    if key:
+                        self.slang_to_unit[key] = uid
+            self.slang_terms = {
+                str(k): str(v) for k, v in (sdata.get("buildings_and_terms") or {}).items()
+            }
+
+    def resolve_unit_slang(self, query: str) -> str | None:
+        """Resolves a Chinese/English RA3 slang term (e.g. 'PK', '冷冻', '牛蛙') to canonical unit_id."""
+        q = query.strip().lower()
+        if not q:
+            return None
+        if q in self.slang_to_unit:
+            return self.slang_to_unit[q]
+        # Prefer longest matching alias inside natural-language text.
+        for alias in sorted(self.slang_to_unit.keys(), key=len, reverse=True):
+            if len(alias) >= 2 and alias in q:
+                return self.slang_to_unit[alias]
+        return None
 
     def unit_roles(self, unit_type: str) -> tuple[str, ...]:
         spec = self.units.get(unit_type)
